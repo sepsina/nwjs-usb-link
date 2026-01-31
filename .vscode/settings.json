@@ -1,0 +1,14 @@
+{
+    "workbench.colorCustomizations": {
+        "editor.background": "#202020",
+        "editor.lineHighlightBackground":"#353535",
+        "tab.inactiveBackground":"#2c2c2c",
+        "tab.activeBackground":"#474747",
+        "terminal.background": "#222222",
+        "sideBar.background":"#272727",
+        "activityBar.background":"#3f3f3f",
+        "titleBar.activeBackground":"#3f3f3f",
+        "statusBar.background":"#3f3f3f",
+    }
+
+}
