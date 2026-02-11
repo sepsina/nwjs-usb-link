@@ -97,27 +97,6 @@ export class UsbService {
     }
 
     /***********************************************************************************************
-     * fn          closeDevice
-     *
-     * brief
-     *
-     */
-    async closeDevice() {
-
-        if(this.valid_dev_flag == true){
-            this.valid_dev_flag = false;
-            try {
-                await this.usb_device.releaseInterface(0);
-                await this.usb_device.close();
-                this.globals.usb_status.set(gConst.USB_CLOSE);
-            }
-            catch(err) {
-                console.error(err);
-            }
-        }
-    }
-
-    /***********************************************************************************************
      * fn          usbRead
      *
      * brief
@@ -143,7 +122,6 @@ export class UsbService {
                 console.error(err);
             }
         }
-
         this.usbReadTmo = setTimeout(()=>{
             this.usbRead();
         }, tmo);
@@ -164,7 +142,7 @@ export class UsbService {
         const msgType = this.rwBuf.read_uint8();
         switch(msgType){
             case gConst.USB_PART_NUM_RSP: {
-                let partNum = this.rwBuf.read_uint32_LE();
+                let partNum = this.rwBuf.read_uint16_LE();
                 this.globals.part_num.set(partNum);
                 break;
             }
@@ -184,13 +162,12 @@ export class UsbService {
                 this.globals.nwk_params.set(params);
                 break;
             }
-            /*
+
             case gConst.USB_NODE_PARAMS_RSP: {
                 this.globals.node_params.set(usbMsg.data!);
                 this.utils.sendMsg(`node params rsp`, 'blue');
                 break;
             }
-            */
         }
     }
 
@@ -203,12 +180,14 @@ export class UsbService {
     getPartNum(){
 
         this.rwBuf.wrIdx = 0;
+        this.utils.sendMsg('part_num_req', 'orange');
 
         this.rwBuf.write_uint8(gConst.USB_PART_NUM_REQ);
         const len = this.rwBuf.wrIdx;
         const frame = this.txBuf.slice(0, len);
 
         this.addOutFrame(frame);
+
     }
 
     /***********************************************************************************************
@@ -220,12 +199,14 @@ export class UsbService {
     getNwkParams(){
 
         this.rwBuf.wrIdx = 0;
+        this.utils.sendMsg('nwk_params_req', 'orange');
 
         this.rwBuf.write_uint8(gConst.USB_NWK_PARAMS_REQ);
         const len = this.rwBuf.wrIdx;
         const frame = this.txBuf.slice(0, len);
 
         this.addOutFrame(frame);
+
     }
 
     /***********************************************************************************************
@@ -237,6 +218,7 @@ export class UsbService {
     setNwkParams(params: gIF.nwkParams_t){
 
         this.rwBuf.wrIdx = 0;
+        this.utils.sendMsg('nwk_params_set', 'steelblue');
 
         this.rwBuf.write_uint8(gConst.USB_NWK_PARAMS_SET);
         for(let i = 0; i < 16; i++) {
@@ -262,10 +244,11 @@ export class UsbService {
      *
      * @brief
      *
-     *
+     */
     getNodeParams(){
 
         this.rwBuf.wrIdx = 0;
+        this.utils.sendMsg('node_params_req', 'orange');
 
         this.rwBuf.write_uint8(gConst.USB_NODE_PARAMS_REQ);
         const len = this.rwBuf.wrIdx;
@@ -273,16 +256,17 @@ export class UsbService {
 
         this.addOutFrame(frame);
     }
-    */
+
     /***********************************************************************************************
      * @fn          setNodeParams
      *
      * @brief
      *
-     *
+     */
     setNodeParams(params: Uint8Array){
 
         this.rwBuf.wrIdx = 0;
+        this.utils.sendMsg('node_params_set', 'steelblue');
 
         this.rwBuf.write_uint8(gConst.USB_NODE_PARAMS_SET);
         for(let i = 0; i < params.byteLength; i++) {
@@ -294,7 +278,7 @@ export class UsbService {
 
         this.addOutFrame(frame);
     }
-    */
+
     /***********************************************************************************************
      * fn          addOutFrame
      *
@@ -326,6 +310,27 @@ export class UsbService {
         setTimeout(() => {
             this.sendFrame();
         }, 100);
+    }
+
+    /***********************************************************************************************
+     * fn          closeDevice
+     *
+     * brief
+     *
+     */
+    async closeDevice() {
+
+        if(this.valid_dev_flag == true){
+            this.valid_dev_flag = false;
+            try {
+                await this.usb_device.releaseInterface(0);
+                await this.usb_device.close();
+                this.globals.usb_status.set(gConst.USB_CLOSE);
+            }
+            catch(err) {
+                console.error(err);
+            }
+        }
     }
 
 }

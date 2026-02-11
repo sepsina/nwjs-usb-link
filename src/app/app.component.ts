@@ -6,6 +6,7 @@ import {
     effect,
     ViewContainerRef,
     ElementRef,
+    ChangeDetectionStrategy
 } from '@angular/core';
 import { GlobalsService } from './globals.service';
 import { UsbService } from './usb.service';
@@ -26,11 +27,12 @@ import * as gConst from './gConst';
     styleUrls: ['./app.component.scss'],
     host: {
         '(window:beforeunload)': 'closeComms()'
-    }
+    },
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AppComponent {
 
-    //viewRef = viewChild.required('dynamic', {read: ViewContainerRef});
+    viewRef = viewChild.required('dynamic', {read: ViewContainerRef});
 
     keyLabelRef = viewChild.required('keyLabel', {read: ElementRef});
     nwkKeyRef = viewChild.required('nwkKey', {read: ElementRef});
@@ -55,7 +57,7 @@ export class AppComponent {
     scrollFlag = false;
 
     partNum = 0;
-    //prevPartNum = -1;
+    prevPartNum = -1;
     startFlag = true;
 
     trash = 1;
@@ -112,6 +114,20 @@ export class AppComponent {
 
     constructor() {
         // ---
+        setTimeout(() => {
+            this.init();
+        }, 0);
+    }
+
+    /***********************************************************************************************
+     * fn          init
+     *
+     * brief
+     *
+     */
+    init() {
+        this.cbScroll().nativeElement.checked = true;
+        this.scrollFlag = true;
     }
 
     /***********************************************************************************************
@@ -124,9 +140,9 @@ export class AppComponent {
 
         this.partNum = part_num;
 
-        this.utils.sendMsg(`part number: ${part_num}`, 'gray');
+        this.utils.sendMsg('part_num_rsp', 'green');
         console.log(`part number: ${part_num}`);
-        /*
+
         if(this.partNum != this.prevPartNum) {
             this.prevPartNum = this.partNum;
             this.viewRef().clear();
@@ -160,17 +176,17 @@ export class AppComponent {
                     break;
             }
         }
-        */
+
         if(this.startFlag == true) {
             this.startFlag = false;
             setTimeout(()=>{
                 this.readNwkParams();
             }, 100);
-            /*
+
             setTimeout(()=>{
                 this.usb.getNodeParams();
             }, 150);
-            */
+
         }
     }
 
@@ -192,7 +208,7 @@ export class AppComponent {
      */
     usbStatusEvent(status: number){
         if(status == gConst.USB_CLOSE){
-            //this.prevPartNum = -1;
+            this.prevPartNum = -1;
             this.startFlag = true;
             this.utils.sendMsg(`USB disconnected`, 'red');
         }
@@ -208,6 +224,8 @@ export class AppComponent {
      *
      */
     nwkParamsEvent(params: gIF.nwkParams_t) {
+
+        this.utils.sendMsg('nwk_params_rsp', 'green');
         console.log(`nwk params: ${JSON.stringify(params)}`);
 
         this.nwkKey = params.key;
@@ -247,7 +265,9 @@ export class AppComponent {
         }
         this.logs.set(tmpArr);
         if(this.scrollFlag == true) {
-            this.logList().nativeElement.scrollTop = this.logList().nativeElement.scrollHeight;
+            setTimeout(()=>{
+                this.logList().nativeElement.scrollTop = this.logList().nativeElement.scrollHeight;
+            }, 0);
         }
     }
 

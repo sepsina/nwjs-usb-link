@@ -1,13 +1,14 @@
 import {
     Component,
-    ViewChild,
     ElementRef,
     inject,
-    effect
+    effect,
+    viewChild
 } from '@angular/core';
 import { UsbService } from '../usb.service';
-import { EventsService } from '../events.service';
 import { GlobalsService } from '../globals.service';
+
+import * as gConst from '../gConst';
 import * as gIF from '../gIF';
 
 import { CommonModule } from '@angular/common';
@@ -23,11 +24,11 @@ import { CommonModule } from '@angular/common';
 })
 export class PB_023_Component {
 
-    @ViewChild('repInt') repIntRef!: ElementRef;
-    @ViewChild('repLabel') repLabelRef!: ElementRef;
+    repIntRef = viewChild.required('repInt', {read: ElementRef});
+    repLabelRef = viewChild.required('repLabel', {read: ElementRef});
 
-    minInt = 1;
-    maxInt = 10;
+    minInt = 10;
+    maxInt = 60;
 
     repInt = 0;
     savedRepInt = 0;
@@ -39,7 +40,6 @@ export class PB_023_Component {
     wrTmo: any;
 
     usb = inject(UsbService);
-    events = inject(EventsService);
     globals = inject(GlobalsService);
 
     nodeParamsRef = effect(()=>{
@@ -66,37 +66,18 @@ export class PB_023_Component {
         this.rwBuf.rdBuf = params;
         this.rwBuf.rdIdx = 0;
 
-        this.rwBuf.read_uint8(); // skip msg type
-        const partNum = this.rwBuf.read_uint32_LE();
-        if(partNum == this.globals.PB_SW_023) {
-            this.repInt = this.rwBuf.read_uint8();
-            this.savedRepInt = this.repInt;
-            this.repIntRef.nativeElement.value = `${this.repInt}`;
-            this.repLabelRef.nativeElement.style.color = 'gray';
-        }
-    }
-
-    /***********************************************************************************************
-     * fn          ngOnInit
-     *
-     * brief
-     *
-     *
-    ngOnInit(): void {
-
-        this.events.subscribe('rdNodeDataRsp', (msg: Uint8Array)=>{
-            this.rwBuf.rdBuf = new DataView(msg.buffer);
-            this.rwBuf.rdIdx = 0;
-            const partNum = this.rwBuf.read_uint32_LE();
+        const msgType = this.rwBuf.read_uint8();
+        if(msgType == gConst.USB_NODE_PARAMS_RSP){
+            const partNum = this.rwBuf.read_uint16_LE();
             if(partNum == this.globals.PB_SW_023) {
                 this.repInt = this.rwBuf.read_uint8();
                 this.savedRepInt = this.repInt;
-                this.repIntRef.nativeElement.value = `${this.repInt}`;
-                this.repLabelRef.nativeElement.style.color = 'gray';
+                this.repIntRef().nativeElement.value = `${this.repInt}`;
+                this.repLabelRef().nativeElement.style.color = 'gray';
             }
-        });
+        }
     }
-    */
+
     /***********************************************************************************************
      * fn          rdNodeData_0
      *
@@ -123,7 +104,7 @@ export class PB_023_Component {
         this.wrTmo = setTimeout(()=>{
             this.rwBuf.wrIdx = 0;
 
-            //this.rwBuf.write_uint32_LE(this.globals.PB_SW_023);
+            this.rwBuf.write_uint16_LE(this.globals.PB_SW_023);
             this.rwBuf.write_uint8(this.repInt);
 
             const len = this.rwBuf.wrIdx
@@ -148,18 +129,16 @@ export class PB_023_Component {
             return;
         }
         if(rep_int > this.maxInt){
-            this.repIntRef.nativeElement.value = `${this.repInt}`;
+            this.repIntRef().nativeElement.value = `${this.repInt}`;
             return;
         }
-        console.log(`new rep interval: ${rep_int}`);
-
         this.repInt = rep_int;
-        this.repIntRef.nativeElement.value = `${rep_int}`;
+        this.repIntRef().nativeElement.value = `${rep_int}`;
         if(this.repInt != this.savedRepInt){
-            this.repLabelRef.nativeElement.style.color = 'red';
+            this.repLabelRef().nativeElement.style.color = 'red';
         }
         else {
-            this.repLabelRef.nativeElement.style.color = 'gray';
+            this.repLabelRef().nativeElement.style.color = 'gray';
         }
     }
 
@@ -174,7 +153,7 @@ export class PB_023_Component {
         let rep_int = parseInt(newVal);
 
         if(Number.isNaN(rep_int) || (rep_int < this.minInt)){
-            this.repIntRef.nativeElement.value = `${this.repInt}`;
+            this.repIntRef().nativeElement.value = `${this.repInt}`;
         }
     }
 

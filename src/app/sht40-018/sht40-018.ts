@@ -1,12 +1,14 @@
 import {
     Component,
-    ViewChild,
     ElementRef,
-    OnInit
+    inject,
+    effect,
+    viewChild
 } from '@angular/core';
-import { SerialService } from '../serial.service';
-import { EventsService } from '../events.service';
+import { UsbService } from '../usb.service';
 import { GlobalsService } from '../globals.service';
+
+import * as gConst from '../gConst';
 import * as gIF from '../gIF';
 
 import { CommonModule } from '@angular/common';
@@ -20,10 +22,10 @@ import { CommonModule } from '@angular/common';
     templateUrl: './sht40-018.html',
     styleUrls: ['./sht40-018.scss']
 })
-export class SHT40_018_Component implements OnInit {
+export class SHT40_018_Component {
 
-    @ViewChild('repInt') repIntRef!: ElementRef;
-    @ViewChild('repLabel') repLabelRef!: ElementRef;
+    repIntRef = viewChild.required('repInt', {read: ElementRef});
+    repLabelRef = viewChild.required('repLabel', {read: ElementRef});
 
     minInt = 1;
     maxInt = 10;
@@ -37,34 +39,43 @@ export class SHT40_018_Component implements OnInit {
     rdTmo: any;
     wrTmo: any;
 
+    usb = inject(UsbService);
+    globals = inject(GlobalsService);
 
-    constructor(
-        private serial: SerialService,
-        private events: EventsService,
-        private globals: GlobalsService
-    ) {
+    nodeParamsRef = effect(()=>{
+        const params = this.globals.node_params();
+        if(params){
+            setTimeout(()=>{
+                this.nodeParamsEvent(params);
+            }, 0);
+        }
+    });
+
+    constructor() {
         this.rwBuf.wrBuf = new DataView(this.txBuf.buffer);
     }
 
     /***********************************************************************************************
-     * fn          ngOnInit
+     * fn          nodeParamsEvent
      *
      * brief
      *
      */
-    ngOnInit(): void {
+    nodeParamsEvent(params: DataView) {
 
-        this.events.subscribe('rdNodeDataRsp', (msg: Uint8Array)=>{
-            this.rwBuf.rdBuf = new DataView(msg.buffer);
-            this.rwBuf.rdIdx = 0;
-            const partNum = this.rwBuf.read_uint32_LE();
+        this.rwBuf.rdBuf = params;
+        this.rwBuf.rdIdx = 0;
+
+        const msgType = this.rwBuf.read_uint8();
+        if(msgType == gConst.USB_NODE_PARAMS_RSP){
+            const partNum = this.rwBuf.read_uint16_LE();
             if(partNum == this.globals.SHT40_018) {
                 this.repInt = this.rwBuf.read_uint8();
                 this.savedRepInt = this.repInt;
-                this.repIntRef.nativeElement.value = `${this.repInt}`;
-                this.repLabelRef.nativeElement.style.color = 'gray';
+                this.repIntRef().nativeElement.value = `${this.repInt}`;
+                this.repLabelRef().nativeElement.style.color = 'gray';
             }
-        });
+        }
     }
 
     /***********************************************************************************************
@@ -77,7 +88,7 @@ export class SHT40_018_Component implements OnInit {
 
         clearTimeout(this.rdTmo);
         this.rdTmo = setTimeout(()=>{
-            this.serial.rdNodeData_0();
+            this.usb.getNodeParams();
         }, 200);
     }
 
@@ -97,9 +108,9 @@ export class SHT40_018_Component implements OnInit {
             this.rwBuf.write_uint8(this.repInt);
 
             const len = this.rwBuf.wrIdx
-            const nodeData = this.txBuf.slice(0, len);
+            const params = this.txBuf.slice(0, len);
 
-            this.serial.wrNodeData_0(nodeData);
+            this.usb.setNodeParams(params);
             this.rdNodeData_0();
         }, 200);
     }
@@ -118,18 +129,16 @@ export class SHT40_018_Component implements OnInit {
             return;
         }
         if(rep_int > this.maxInt){
-            this.repIntRef.nativeElement.value = `${this.repInt}`;
+            this.repIntRef().nativeElement.value = `${this.repInt}`;
             return;
         }
-        console.log(`new rep interval: ${rep_int}`);
-
         this.repInt = rep_int;
-        this.repIntRef.nativeElement.value = `${rep_int}`;
+        this.repIntRef().nativeElement.value = `${rep_int}`;
         if(this.repInt != this.savedRepInt){
-            this.repLabelRef.nativeElement.style.color = 'red';
+            this.repLabelRef().nativeElement.style.color = 'red';
         }
         else {
-            this.repLabelRef.nativeElement.style.color = 'gray';
+            this.repLabelRef().nativeElement.style.color = 'gray';
         }
     }
 
@@ -144,7 +153,7 @@ export class SHT40_018_Component implements OnInit {
         let rep_int = parseInt(newVal);
 
         if(Number.isNaN(rep_int) || (rep_int < this.minInt)){
-            this.repIntRef.nativeElement.value = `${this.repInt}`;
+            this.repIntRef().nativeElement.value = `${this.repInt}`;
         }
     }
 
