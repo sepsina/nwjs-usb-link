@@ -8,6 +8,7 @@ import {
     ElementRef,
     ChangeDetectionStrategy
 } from '@angular/core';
+
 import { GlobalsService } from './globals.service';
 import { UsbService } from './usb.service';
 import { UtilsService } from './utils.service';
@@ -108,6 +109,13 @@ export class AppComponent {
         }
     });
 
+    devValidRef = effect(()=>{
+        const dev_valid = this.globals.dev_valid();
+        setTimeout(()=>{
+            this.devValidEvent(dev_valid);
+        }, 0);
+    });
+
     usb = inject(UsbService);
     globals = inject(GlobalsService);
     utils = inject(UtilsService);
@@ -131,6 +139,42 @@ export class AppComponent {
     }
 
     /***********************************************************************************************
+     * fn          usbStatusEvent
+     *
+     * brief
+     *
+     */
+    usbStatusEvent(status: number){
+        if(status == gConst.USB_CLOSE){
+            this.prevPartNum = -1;
+            this.startFlag = true;
+            if(this.globals.part_num()){
+                this.globals.part_num.set(null);
+            }
+            this.utils.sendMsg(`USB disconnected`, 'red');
+        }
+        if(status == gConst.USB_OPEN){
+            this.utils.sendMsg(`USB opened`, 'red');
+        }
+    }
+
+    /***********************************************************************************************
+     * fn          devValidEvent
+     *
+     * brief
+     *
+     */
+    async devValidEvent(status: number) {
+        if(status == 0){
+            this.prevPartNum = -1;
+            this.startFlag = true;
+            if(this.globals.part_num()){
+                this.globals.part_num.set(null);
+            }
+        }
+    }
+
+    /***********************************************************************************************
      * fn          partNumEvent
      *
      * brief
@@ -140,12 +184,16 @@ export class AppComponent {
 
         this.partNum = part_num;
 
-        this.utils.sendMsg('part_num_rsp', 'green');
         console.log(`part number: ${part_num}`);
 
         if(this.partNum != this.prevPartNum) {
             this.prevPartNum = this.partNum;
-            this.viewRef().clear();
+            try {
+                this.viewRef().clear();
+            }
+            catch(err) {
+                console.log(err);
+            }
             switch(this.partNum) {
                 case this.globals.ZB_BRIDGE: {
                     const { ZB_Bridge_Component } = await import('./zb-bridge/zb-bridge');
@@ -201,23 +249,6 @@ export class AppComponent {
     };
 
     /***********************************************************************************************
-     * fn          usbStatusEvent
-     *
-     * brief
-     *
-     */
-    usbStatusEvent(status: number){
-        if(status == gConst.USB_CLOSE){
-            this.prevPartNum = -1;
-            this.startFlag = true;
-            this.utils.sendMsg(`USB disconnected`, 'red');
-        }
-        if(status == gConst.USB_OPEN){
-            this.utils.sendMsg(`USB opened`, 'red');
-        }
-    }
-
-    /***********************************************************************************************
      * fn          nwkParamsEvent
      *
      * brief
@@ -236,8 +267,12 @@ export class AppComponent {
         this.pan = params.panId;
         this.savedPan = this.pan;
         this.panRef().nativeElement.value = `${this.pan}`;
-        this.panLabelRef().nativeElement.style.color = 'gray';
-
+        if(this.pan == gConst.INVALID_ADDR){
+            this.panLabelRef().nativeElement.style.color = 'red';
+        }
+        else {
+            this.panLabelRef().nativeElement.style.color = 'gray';
+        }
         this.channel = params.ch;
         this.savedCh = this.channel;
         this.channelRef().nativeElement.value = `${this.channel}`;
@@ -325,7 +360,9 @@ export class AppComponent {
                 ch: this.channel
             }
             this.usb.setNwkParams(params);
-            this.readNwkParams();
+            setTimeout(()=>{
+                this.readNwkParams();
+            }, 300);
         }, 200);
     }
 

@@ -1,4 +1,4 @@
-@if(usb.valid_dev_flag){
+@if(globals.dev_valid()){
     <div class="col-top-strech app-card">
         <div class="row-left-stretch app-card-toolbar">
             <div class="row-left app-card-title">
@@ -52,13 +52,13 @@
     </div>
 }
 
-@if(usb.valid_dev_flag){
+@if(globals.dev_valid()){
     <div class="app-card">
         <ng-template #dynamic></ng-template>
     </div>
 }
 
-<!-- @if(usb.valid_dev_flag){
+<!-- @if(globals.dev_valid()){
     <div class="row-right app-card" id="rst-frame">
         <div class="row-left app-card-title">
             device

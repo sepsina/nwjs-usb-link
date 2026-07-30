@@ -22,15 +22,17 @@ const options: USBDeviceRequestOptions = {
 export class UsbService {
 
     usb_device = {} as USBDevice;
-    valid_dev_flag = false;
+    //valid_dev_flag = false;
 
     txBuf = new Uint8Array(64);
     rwBuf = new gIF.rwBuf_t();
 
     outFrames: Array<Uint8Array> = [];
 
-    trash = 0;
+    trash = 1;
     usbReadTmo: any;
+    dev_tmo: any;
+    part_tmo: any;
 
     globals = inject(GlobalsService);
     utils = inject(UtilsService);
@@ -40,6 +42,10 @@ export class UsbService {
         this.usbReadTmo = setTimeout(() => {
             this.usbRead();
         }, 100);
+
+        this.part_tmo = setTimeout(()=>{
+            this.getPartNum();
+        }, 200);
 
         setTimeout(() => {
             this.sendFrame();
@@ -53,7 +59,8 @@ export class UsbService {
 
         navigator.usb.ondisconnect = (event: USBConnectionEvent)=>{
             console.warn(event);
-            this.valid_dev_flag = false;
+            //this.valid_dev_flag = false;
+            this.globals.dev_valid.set(0);
             this.globals.usb_status.set(gConst.USB_CLOSE);
             this.globals.part_num.set(null);
             setTimeout(()=>{
@@ -77,15 +84,17 @@ export class UsbService {
             await device.claimInterface(0);
 
             this.usb_device = device;
-            this.valid_dev_flag = true;
+            //this.valid_dev_flag = true;
+            this.globals.dev_valid.set(1);
             this.globals.usb_status.set(gConst.USB_OPEN);
 
             clearTimeout(this.usbReadTmo);
+            clearTimeout(this.part_tmo);
             this.usbReadTmo = setTimeout(()=>{
                 this.usbRead();
-                setTimeout(()=>{
+                this.part_tmo = setTimeout(()=>{
                     this.getPartNum();
-                }, 100);
+                }, 1500);
             }, 100);
         }
         catch(err) {
@@ -106,7 +115,8 @@ export class UsbService {
 
         let tmo = 100;
 
-        if(this.valid_dev_flag == true){
+        //if(this.valid_dev_flag == true){
+        if(this.globals.dev_valid() == 1){
             try {
                 const usbMsg = await this.usb_device.transferIn(1, 64);
                 console.log(usbMsg);
@@ -142,8 +152,14 @@ export class UsbService {
         const msgType = this.rwBuf.read_uint8();
         switch(msgType){
             case gConst.USB_PART_NUM_RSP: {
+                this.globals.dev_valid.set(1);
+                clearTimeout(this.dev_tmo);
+                this.dev_tmo = setTimeout(()=>{
+                    this.globals.dev_valid.set(0);
+                }, 5000);
                 let partNum = this.rwBuf.read_uint16_LE();
                 this.globals.part_num.set(partNum);
+                this.utils.sendMsg('part_num_rsp', 'green', 7);
                 break;
             }
             case gConst.USB_NWK_PARAMS_RSP: {
@@ -179,15 +195,28 @@ export class UsbService {
      */
     getPartNum(){
 
-        this.rwBuf.wrIdx = 0;
-        this.utils.sendMsg('part_num_req', 'orange');
+        let has_req = false;
+        let i  = 0;
 
-        this.rwBuf.write_uint8(gConst.USB_PART_NUM_REQ);
-        const len = this.rwBuf.wrIdx;
-        const frame = this.txBuf.slice(0, len);
-
-        this.addOutFrame(frame);
-
+        if(this.globals.dev_valid() == 1){
+            for(i = 0; i < this.outFrames.length; i++){
+                const out_frame = this.outFrames[i];
+                if(out_frame[0] == gConst.USB_PART_NUM_REQ){
+                    has_req = true;
+                    break;
+                }
+            }
+            if(has_req == false){
+                this.rwBuf.wrIdx = 0;
+                this.rwBuf.write_uint8(gConst.USB_PART_NUM_REQ);
+                const len = this.rwBuf.wrIdx;
+                const frame = this.txBuf.slice(0, len);
+                this.addOutFrame(frame);
+            }
+        }
+        this.part_tmo = setTimeout(()=>{
+            this.getPartNum();
+        }, 2000);
     }
 
     /***********************************************************************************************
@@ -297,14 +326,17 @@ export class UsbService {
      */
     async sendFrame() {
 
-        if(this.outFrames.length && this.valid_dev_flag){
-            try {
-                const frame = this.outFrames.shift()!;
-                const res = await this.usb_device.transferOut(1, frame);
-                console.log(res);
-            }
-            catch(err) {
-                console.error(err);
+        //if(this.outFrames.length && this.valid_dev_flag){
+        if(this.outFrames.length){
+            if(this.globals.dev_valid() == 1){
+                try {
+                    const frame = this.outFrames.shift()!;
+                    const res = await this.usb_device.transferOut(1, frame);
+                    console.log(res);
+                }
+                catch(err) {
+                    console.error(err);
+                }
             }
         }
         setTimeout(() => {
@@ -320,8 +352,10 @@ export class UsbService {
      */
     async closeDevice() {
 
-        if(this.valid_dev_flag == true){
-            this.valid_dev_flag = false;
+        //if(this.valid_dev_flag == true){
+        if(this.globals.dev_valid() == 1){
+            //this.valid_dev_flag = false;
+            this.globals.dev_valid.set(0);
             try {
                 await this.usb_device.releaseInterface(0);
                 await this.usb_device.close();

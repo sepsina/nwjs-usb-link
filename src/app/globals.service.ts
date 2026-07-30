@@ -14,6 +14,7 @@ export class GlobalsService {
     nwk_params = signal<gIF.nwkParams_t | null>(null);
     node_params = signal<DataView | null>(null);
     usb_status = signal<number | null>(null);
+    dev_valid = signal<number>(0);
 
     LE = true;
     BE = false;
@@ -137,7 +138,7 @@ export class GlobalsService {
     ZDO_MGMT_LEAVE_REQ = 0x34;
     ZDO_MGMT_LEAVE_RSP = 0xB4;
 
-    ZB_BRIDGE = 1;
+    ZB_BRIDGE = 100;
     ESP_LINK = 2;
     HTU21D_005 = 500;
     SH_006 = 600;
